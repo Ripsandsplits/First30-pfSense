@@ -1,4 +1,4 @@
-**pfSense Competition Kit 0.3.0**
+**pfSense Competition Kit 0.4.0**
 
 This kit provides separate commands for an opening audit, local password rotation,
 session removal, staged management restrictions, and individual service restarts.
@@ -104,6 +104,34 @@ for recovery; restoring this reference requires rebuilding the OS account databa
 
 **2. Review and rotate local credentials**
 
+**Enter the competition default when you receive it**
+
+1. Open `./pf-start.sh` and choose **14**, then **1**.
+2. Enter the competition's default password twice. Typing is hidden, including
+   the confirmation. Spaces, capitalization, and punctuation are significant.
+3. The menu shows only whether a competition default is set. Run **1** for an
+   audit; matching accounts have `known_default: true`.
+4. Choose **3** to rotate passwords. Answer **y** to the question about limiting
+   rotation to known defaults, review the selected accounts, and apply when ready.
+
+The supplied value supplements `pfsense`, each account's username, and empty
+passwords. Matching compares local password hashes without attempting a login.
+The normal privilege selection still applies, and disabled, expired, or locked
+accounts remain excluded from rotation. Entering the default does not change
+any account. Each selected account still gets a separate native new-password
+prompt, and the usual backup and verification steps still run.
+
+The competition default is kept only in memory for the current menu session.
+It is not placed in command arguments or environment variables, added to kit
+files, or included in reports/logs. Reports record only the boolean
+`competition_default_supplied`. Clearing it with **14**, then **2**, removes it
+from later checks. A blank entry or mismatched confirmation keeps the previous
+setting. Exiting the menu forgets it; re-enter it after reopening the menu or
+using another SSH session. Direct commands outside that menu use the built-in
+checks. The input parser limits values to 4096 bytes; your terminal may impose a
+shorter line limit. An empty default is already covered by the built-in
+empty-password check.
+
 Preview the default selection. It includes local administrators, root-capable GUI
 privileges, UID-0/wheel accounts, and shell users because they may have sudo rights.
 Disabled, expired, and locked accounts are excluded from rotation.
@@ -125,8 +153,9 @@ sh pf-start.sh rotate --user admin
 sh pf-start.sh rotate --user admin --apply
 ```
 
-To target only passwords matching `pfsense`, the username, or an empty password,
-add `--defaults-only`. A custom password may still be known to Red Team, so choose
+To target only passwords matching the enabled default checks, add
+`--defaults-only` (or answer **y** to that question in the menu). A custom password
+may still be known to Red Team, so choose
 the scope using the competition packet and your team's plan.
 
 The kit verifies that the hash changed, the account's identity/disabled/expiration

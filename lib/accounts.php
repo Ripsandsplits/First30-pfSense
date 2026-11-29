@@ -21,7 +21,11 @@ function weak_password($hash, $name) {
     if ($hash === '') {
         return true;
     }
-    foreach (['pfsense', $name] as $candidate) {
+    $candidates = ['pfsense', $name];
+    if (isset($GLOBALS['PFSTART_COMPETITION_DEFAULT'])) {
+        array_unshift($candidates, $GLOBALS['PFSTART_COMPETITION_DEFAULT']);
+    }
+    foreach (array_unique($candidates) as $candidate) {
         if (password_verify($candidate, $hash) ||
             hash_equals($hash, crypt($candidate, $hash)) ||
             (strlen($hash) === 32 && hash_equals($hash, md5($candidate)))) {

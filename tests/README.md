@@ -32,6 +32,13 @@ verify automatic menu startup and operation-lock behavior.
 credential backups and symlinks, file selection, paging, and read-only operation
 without any native pfSense libraries present.
 
+`check-passwords.mjs` uses real bcrypt, SHA-512 crypt, and legacy MD5 checks to
+verify supplied-default matching, built-in checks, bounded input, clearing,
+replacement, and refusal to reuse the competition default after rotation.
+The CLI tests also check that the value never appears in generated kit files.
+Password transport is simulated in PHP WebAssembly; the shell tests exercise
+real pipes and terminal handling with a recording backend.
+
 Passing these tests does not establish compatibility with every pfSense release.
 Validate native service status, PHP-FPM storage, interactive credential prompts,
 filter rules, and application availability on a practice VM with console access.

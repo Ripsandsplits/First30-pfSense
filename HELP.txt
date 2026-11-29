@@ -1,4 +1,4 @@
-pfSense Competition Kit 0.3.0
+pfSense Competition Kit 0.4.0
 
 Run from console menu option 8, in the extracted kit directory.
 Read README.md before the first use on a practice VM.
@@ -27,6 +27,9 @@ Read README.md before the first use on a practice VM.
 
 No arguments in a terminal: interactive menu. Otherwise the default is audit.
 Select 11 in the menu to browse saved logs/reports; q leaves the log viewer.
+Select 14 to enter, replace, or clear the competition default password.
+Entry is hidden and lasts only for the current menu session. It augments
+the built-in pfsense, username, and empty-password checks in audit/rotation.
 Use logs --list to list file keys without opening the interactive browser.
 Most commands preview unless --apply is present; the menu prompts to apply.
 Management trial rules become persistent only after management-confirm.

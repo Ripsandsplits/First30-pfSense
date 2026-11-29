@@ -8,7 +8,7 @@ import { loadNodeRuntime } from '@php-wasm/node';
 const lib = new URL('../lib/', import.meta.url);
 const php = new PHP(await loadNodeRuntime('8.5', { emscriptenOptions: { processId: 619 } }));
 for (const p of ['/kit/lib','/etc/inc','/conf','/tmp','/root','/usr/local/www','/usr/local/lib','/sessions']) php.mkdirTree(p);
-for (const name of ['accounts.php','core.php','diagnostics.php','logs.php','management.php','sessions.php','pf-start.php']) {
+for (const name of ['accounts.php','defaults.php','core.php','diagnostics.php','logs.php','management.php','sessions.php','pf-start.php']) {
   let source = fs.readFileSync(new URL(name, lib), 'utf8');
   if (name === 'core.php') source = source.replace('function run_command(', 'function unused_native_run_command(');
   php.writeFile('/kit/lib/' + name, source);
@@ -87,6 +87,7 @@ namespace PFStart {
  function syslog(...$args){}
  function closelog(){}
  function getenv($name){return $GLOBALS['env'][$name]??'';}
+ function fopen($path,$mode){return \fopen($path==='php://fd/3'?'/competition-input':$path,$mode);}
  function run_command($args,$interactive=false){
   $GLOBALS['commands'][]=$args;
   if(basename($args[0])==='who')return [0,"admin ttyv0 console\n",''];
@@ -103,23 +104,24 @@ const disk = {system:{user:[{name:'admin',uid:'0','bcrypt-hash':'*',priv:['page-
 const diskBytes = JSON.stringify(disk);
 let count = 0;
 function ok(value, label) { assert.ok(value, label); count++; }
-async function run({profile='modern',args=['audit'],code=null,fpm='[nginx]\n',savePath='/sessions',tempEnv='',handler='files'}={}) {
+async function run({profile='modern',args=['audit'],code=null,fpm='[nginx]\n',savePath='/sessions',tempEnv='',handler='files',secretInput=null,diskOverride=null}={}) {
   await php.run({code:`<?php function clear_fixture_tree($p){if(!is_dir($p))return;foreach(scandir($p)as$x){if($x==='.'||$x==='..')continue;$n=$p.'/'.$x;if(is_dir($n)){clear_fixture_tree($n);rmdir($n);}else unlink($n);}}clear_fixture_tree('/conf/pf-start');clear_fixture_tree('/sessions');`});
-  php.writeFile('/conf/config.xml', diskBytes);
+  php.writeFile('/conf/config.xml', diskOverride===null?diskBytes:JSON.stringify(diskOverride));
+  php.writeFile('/competition-input',secretInput??'');
   php.writeFile('/sessions/sess_fixture', 'fixture browser session bytes');
   // Seed before unlinking so consecutive absent-file scenarios are repeatable.
   php.writeFile('/usr/local/lib/php-fpm.conf',fpm ?? '');
   if(fpm===null)php.unlink('/usr/local/lib/php-fpm.conf');
   php.writeFile('/etc/inc/config.lib.inc',modernLoader);
   if(profile.startsWith('legacy'))php.unlink('/etc/inc/config.lib.inc');
-  const settings=JSON.stringify({profile,args,savePath,tempEnv,handler});
+  const settings=JSON.stringify({profile,args,savePath,tempEnv,handler,secretDescriptor:secretInput===null?'':'3'});
   let response;
   try {
     response = await php.run({code:`<?php
 ini_set('display_errors','stderr');ini_set('output_buffering','0');ini_set('session.save_path',json_decode('${JSON.stringify(savePath)}'));
 $settings=json_decode('${settings}',true);ini_set('session.save_handler',$settings['handler']);
 if(!defined('STDERR'))define('STDERR',fopen('php://stderr','w'));
-$GLOBALS['profile']=$settings['profile'];$GLOBALS['env']=['TMPDIR'=>$settings['tempEnv']];
+$GLOBALS['profile']=$settings['profile'];$GLOBALS['env']=['TMPDIR'=>$settings['tempEnv'],'PF_START_DEFAULT_PASSWORD_FD'=>$settings['secretDescriptor']];
 $GLOBALS['reads']=[];$GLOBALS['commands']=[];$GLOBALS['session_begins']=0;
 require('/support.php');$argv=array_merge(['pf-start.php'],$settings['args']);
 ${code ?? "require('/kit/lib/pf-start.php');"}`});
@@ -183,5 +185,20 @@ r=await run({code:helperSetup+`$restored=0;set_error_handler(function()use(&$res
 ok(r.response.text==='native exception restored=1', 'native exceptions propagate and the prior error handler is restored');
 const sessionSource=fs.readFileSync(new URL('sessions.php',lib),'utf8');
 ok(!sessionSource.includes('phpsession_begin(')&&!sessionSource.includes('session_start('), 'session inventory contains no session-start helper call');
+const competitionPassword='  Competition fixture \' $() \\ / ☃  ';
+const encodedCompetition=Buffer.from(competitionPassword).toString('base64');
+const hashResult=await php.run({code:`<?php echo json_encode(password_hash(base64_decode('${encodedCompetition}'),PASSWORD_BCRYPT,['cost'=>4]));`});
+const competitionDisk=structuredClone(disk);
+competitionDisk.system.user[0]['bcrypt-hash']=JSON.parse(hashResult.text);
+r=await run({secretInput:competitionPassword+'\n',diskOverride:competitionDisk});
+ok(r.response.exitCode===0&&r.report.accounts.admin.known_default&&r.report.competition_default_supplied,'audit recognizes the supplied competition password without exposing it');
+const stateRead=await php.run({code:`<?php $text='';$it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator('/conf/pf-start',FilesystemIterator::SKIP_DOTS));foreach($it as$f)if($f->isFile())$text.=file_get_contents($f->getPathname());echo json_encode(strpos($text,base64_decode('${encodedCompetition}'))===false);`});
+ok(JSON.parse(stateRead.text)&&!r.output.includes(competitionPassword),'entered password is absent from audit output, reports, diagnostics, logs and backups');
+r=await run({secretInput:competitionPassword+'\n',diskOverride:competitionDisk,args:['rotate','--defaults-only']});
+ok(r.response.exitCode===0&&JSON.parse(r.response.text.split('Native pfSense warnings captured:')[0]).rotation_targets.join(',')==='admin','defaults-only rotation preview targets the account with the supplied competition password');
+r=await run({diskOverride:competitionDisk});
+ok(r.response.exitCode===0&&!r.report.accounts.admin.known_default&&!r.report.competition_default_supplied,'another invocation does not restore the competition password from disk');
+r=await run({secretInput:competitionPassword,diskOverride:competitionDisk});
+ok(r.response.exitCode!==0&&!r.report&&!r.output.includes(competitionPassword),'incomplete secret transport stops before audit without leaking the value');
 console.log(`${count} CLI checks passed with PHP 8.5 and simulated pfSense APIs.`);
 process.exit(0);

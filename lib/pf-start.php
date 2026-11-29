@@ -8,6 +8,7 @@ ini_set('display_errors', 'stderr');
 error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED);
 umask(0077);
 require_once(__DIR__ . '/accounts.php');
+require_once(__DIR__ . '/defaults.php');
 require_once(__DIR__ . '/core.php');
 require_once(__DIR__ . '/diagnostics.php');
 require_once(__DIR__ . '/logs.php');
@@ -63,6 +64,7 @@ function rotate_accounts($options) {
     $inventory = account_inventory($requested);
     $targets = rotation_targets($inventory, $requested, isset($options['--defaults-only']));
     output_json(['rotation_targets' => array_column($targets, 'name'),
+        'competition_default_supplied' => competition_default_is_set(),
         'disabled_expired_and_locked_accounts' => 'excluded',
         'password_scope' => isset($options['--defaults-only']) ? 'known defaults or empty' : 'all selected accounts']);
     if (empty($options['--apply']) || !$targets) {
@@ -313,6 +315,7 @@ function tcp_checks($targets) {
 function audit_firewall() {
     $directory = configuration_backup('opening baseline audit');
     $report = ['time_utc' => gmdate('c'), 'version' => PF_START_VERSION,
+        'competition_default_supplied' => competition_default_is_set(),
         'accounts' => account_inventory(), 'management' => config_get_path('system/webgui', []),
         'interfaces' => config_get_path('interfaces', []),
         'pending_management_trial' => pending_transaction()];
@@ -366,6 +369,7 @@ function audit_firewall() {
     save_json($directory . '/audit.json', $report);
     echo 'Audit report: ', $directory, "/audit.json\n";
     output_json(['accounts' => $report['accounts'], 'management' => $report['management'],
+        'competition_default_supplied' => $report['competition_default_supplied'],
         'ssh' => $report['ssh'], 'configuration_review' => $report['configuration_review'],
         'native_warnings' => $report['native_warnings']]);
     echo "Compare required services from the competition packet with live scoring and client tests.\n";
@@ -465,6 +469,10 @@ function main($arguments) {
 try {
     if (php_uname('s') !== 'FreeBSD' || !function_exists('posix_geteuid') || posix_geteuid() !== 0) {
         fail('Run this kit from a root pfSense shell.');
+    }
+    register_shutdown_function(__NAMESPACE__ . '\\clear_competition_default');
+    if (in_array($argv[1] ?? 'audit', ['audit', 'rotate'], true)) {
+        load_competition_default();
     }
     if (($argv[1] ?? '') === 'logs') {
         // Viewing evidence never loads native libraries or triggers trial rollback.

@@ -1,8 +1,9 @@
 #!/bin/sh
-# pfSense Competition Kit 0.3.0. Use console menu option 8.
+# pfSense Competition Kit 0.4.0. Use console menu option 8.
 # Each mutating operation requires --apply. An interactive shell opens the menu.
 set -eu
 set +x
+set +a
 umask 077
 PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
 export PATH
@@ -13,6 +14,7 @@ if [ -t 0 ]; then
     terminal_state=$(stty -g </dev/tty)
 fi
 restore_terminal() {
+    unset menu_competition_password menu_password_first menu_secret_reply
     if [ -n "$terminal_state" ]; then
         stty "$terminal_state" </dev/tty 2>/dev/null || true
     fi

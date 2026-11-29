@@ -2,6 +2,74 @@
 # Sourced by pf-start.sh. Each command uses the launcher's normal checks.
 # Split lists on spaces, without expanding input as wildcards or shell code.
 set -f
+set +x
+set +a
+
+menu_clear_default() {
+    unset menu_competition_password menu_password_first menu_secret_reply
+}
+
+menu_secret_read() {
+    unset menu_secret_reply
+    [ -t 0 ] || { printf 'Password entry requires an interactive terminal.\n'; return 1; }
+    menu_secret_tty_state=$(stty -g </dev/tty) || return 1
+    stty -echo </dev/tty || return 1
+    printf '%s' "$1"
+    menu_secret_status=0
+    IFS= read -r menu_secret_reply </dev/tty || menu_secret_status=1
+    if ! stty "$menu_secret_tty_state" </dev/tty; then
+        unset menu_secret_reply
+        printf '\nCould not restore terminal settings. Exiting.\n' >&2
+        exit 1
+    fi
+    printf '\n'
+    return "$menu_secret_status"
+}
+
+menu_set_default() {
+    menu_secret_read 'Competition default password (hidden; blank cancels): ' || { unset menu_secret_reply; return 0; }
+    if [ -z "$menu_secret_reply" ]; then
+        unset menu_secret_reply
+        printf 'Previous setting kept.\n'
+        return 0
+    fi
+    menu_secret_size=$(printf '%s' "$menu_secret_reply" | wc -c)
+    if [ "$menu_secret_size" -gt 4096 ]; then
+        unset menu_secret_reply
+        printf 'Password is too long; the limit is 4096 bytes. Previous setting kept.\n'
+        return 0
+    fi
+    menu_password_first=$menu_secret_reply
+    unset menu_secret_reply
+    if ! menu_secret_read 'Confirm competition default password (hidden): '; then
+        unset menu_password_first menu_secret_reply
+        return 0
+    fi
+    if [ "$menu_password_first" = "$menu_secret_reply" ]; then
+        menu_competition_password=$menu_password_first
+        printf 'Competition default set for this menu session.\n'
+    else
+        printf 'Entries did not match. Previous setting kept.\n'
+    fi
+    unset menu_password_first menu_secret_reply
+}
+
+menu_defaults() {
+    cat <<'MENU'
+
+Competition default password
+  1) Enter or replace the password
+  2) Clear it from this menu session
+  0) Back
+MENU
+    menu_read 'Select: ' || return 0
+    case "$menu_reply" in
+        1) menu_set_default ;;
+        2) menu_clear_default; printf 'Competition default cleared. Built-in checks still apply.\n' ;;
+        0) return 0 ;;
+        *) printf 'Choose a number from the list.\n' ;;
+    esac
+}
 
 menu_read() {
     printf '%s' "$1"
@@ -18,10 +86,22 @@ menu_run() {
     printf '\nRunning:'
     printf ' %s' "$@"
     printf '\n\n'
-    if /bin/sh "$kit_dir/pf-start.sh" "$@"; then
+    menu_use_default=0
+    case "${1-}" in
+        audit|rotate) [ -z "${menu_competition_password-}" ] || menu_use_default=1 ;;
+    esac
+    menu_status=0
+    if [ "$menu_use_default" -eq 1 ]; then
+        # Keep stdin on the operator's TTY for native password-change prompts.
+        # The secret goes through fd 3, not argv, the environment, or a file.
+        printf '%s\n' "$menu_competition_password" |
+            PF_START_DEFAULT_PASSWORD_FD=3 /bin/sh "$kit_dir/pf-start.sh" "$@" 3<&0 </dev/tty || menu_status=$?
+    else
+        /bin/sh "$kit_dir/pf-start.sh" "$@" || menu_status=$?
+    fi
+    if [ "$menu_status" -eq 0 ]; then
         return 0
     else
-        menu_status=$?
         printf '\nCommand exited with status %s. Review its output before continuing.\n' "$menu_status"
         return "$menu_status"
     fi
@@ -150,9 +230,16 @@ menu_reboot() {
 }
 
 menu_main() {
+    menu_clear_default
+    unset PF_START_DEFAULT_PASSWORD_FD
     while :; do
         printf '\n'
         sed -n '1p' "$kit_dir/HELP.txt"
+        if [ -n "${menu_competition_password-}" ]; then
+            printf 'Competition default: set for this menu session\n'
+        else
+            printf 'Competition default: not set (built-in checks only)\n'
+        fi
         cat <<'MENU'
   1) Opening audit
   2) Save a recovery backup
@@ -167,9 +254,10 @@ menu_main() {
  11) View saved logs and reports
  12) Help and command reference
  13) Reboot
+ 14) Set or clear competition default password
   0) Exit
 MENU
-        menu_read 'Select: ' || return 0
+        menu_read 'Select: ' || { menu_clear_default; return 0; }
         case "$menu_reply" in
             1) menu_run audit || : ;;
             2) menu_change backup ;;
@@ -184,9 +272,10 @@ MENU
             11) menu_run logs || : ;;
             12) menu_run help || : ;;
             13) menu_reboot ;;
-            0) return 0 ;;
+            14) menu_defaults ;;
+            0) menu_clear_default; return 0 ;;
             *) printf 'Choose a number from the list.\n' ;;
         esac
-        menu_read 'Press Enter to return to the menu...' || return 0
+        menu_read 'Press Enter to return to the menu...' || { menu_clear_default; return 0; }
     done
 }

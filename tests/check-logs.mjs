@@ -8,7 +8,7 @@ const php = new PHP(await loadNodeRuntime('8.5', { emscriptenOptions: { processI
 const lib = new URL('../lib/', import.meta.url);
 for (const p of ['/kit/lib','/conf/pf-start/runs/first','/conf/pf-start/runs/second',
   '/conf/pf-start/diagnostics','/conf/pf-start/management','/outside']) php.mkdirTree(p);
-for (const name of ['accounts.php','core.php','diagnostics.php','logs.php','management.php','sessions.php','pf-start.php']) {
+for (const name of ['accounts.php','defaults.php','core.php','diagnostics.php','logs.php','management.php','sessions.php','pf-start.php']) {
   php.writeFile('/kit/lib/'+name, fs.readFileSync(new URL(name,lib),'utf8'));
 }
 const seed = {'actions.jsonl':'{"action":"fixture"}\n',
