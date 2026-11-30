@@ -8,7 +8,7 @@ import { loadNodeRuntime } from '@php-wasm/node';
 const lib = new URL('../lib/', import.meta.url);
 const php = new PHP(await loadNodeRuntime('8.5', { emscriptenOptions: { processId: 619 } }));
 for (const p of ['/kit/lib','/etc/inc','/conf','/tmp','/root','/usr/local/www','/usr/local/lib','/sessions']) php.mkdirTree(p);
-for (const name of ['accounts.php','defaults.php','core.php','diagnostics.php','logs.php','management.php','sessions.php','pf-start.php']) {
+for (const name of ['accounts.php','defaults.php','core.php','presentation.php','diagnostics.php','logs.php','management.php','sessions.php','pf-start.php']) {
   let source = fs.readFileSync(new URL(name, lib), 'utf8');
   if (name === 'core.php') source = source.replace('function run_command(', 'function unused_native_run_command(');
   php.writeFile('/kit/lib/' + name, source);
@@ -104,7 +104,7 @@ const disk = {system:{user:[{name:'admin',uid:'0','bcrypt-hash':'*',priv:['page-
 const diskBytes = JSON.stringify(disk);
 let count = 0;
 function ok(value, label) { assert.ok(value, label); count++; }
-async function run({profile='modern',args=['audit'],code=null,fpm='[nginx]\n',savePath='/sessions',tempEnv='',handler='files',secretInput=null,diskOverride=null}={}) {
+async function run({profile='modern',args=['audit'],code=null,fpm='[nginx]\n',savePath='/sessions',tempEnv='',handler='files',secretInput=null,diskOverride=null,json=true}={}) {
   await php.run({code:`<?php function clear_fixture_tree($p){if(!is_dir($p))return;foreach(scandir($p)as$x){if($x==='.'||$x==='..')continue;$n=$p.'/'.$x;if(is_dir($n)){clear_fixture_tree($n);rmdir($n);}else unlink($n);}}clear_fixture_tree('/conf/pf-start');clear_fixture_tree('/sessions');`});
   php.writeFile('/conf/config.xml', diskOverride===null?diskBytes:JSON.stringify(diskOverride));
   php.writeFile('/competition-input',secretInput??'');
@@ -114,7 +114,7 @@ async function run({profile='modern',args=['audit'],code=null,fpm='[nginx]\n',sa
   if(fpm===null)php.unlink('/usr/local/lib/php-fpm.conf');
   php.writeFile('/etc/inc/config.lib.inc',modernLoader);
   if(profile.startsWith('legacy'))php.unlink('/etc/inc/config.lib.inc');
-  const settings=JSON.stringify({profile,args,savePath,tempEnv,handler,secretDescriptor:secretInput===null?'':'3'});
+  const settings=JSON.stringify({profile,args:json?[...args,'--json']:args,savePath,tempEnv,handler,secretDescriptor:secretInput===null?'':'3'});
   let response;
   try {
     response = await php.run({code:`<?php
@@ -200,5 +200,11 @@ r=await run({diskOverride:competitionDisk});
 ok(r.response.exitCode===0&&!r.report.accounts.admin.known_default&&!r.report.competition_default_supplied,'another invocation does not restore the competition password from disk');
 r=await run({secretInput:competitionPassword,diskOverride:competitionDisk});
 ok(r.response.exitCode!==0&&!r.report&&!r.output.includes(competitionPassword),'incomplete secret transport stops before audit without leaking the value');
+r=await run({json:false,secretInput:competitionPassword+'\n',diskOverride:competitionDisk});
+ok(r.response.exitCode===0&&r.report.accounts.admin.known_default&&r.output.includes('Account details: admin')&&!r.output.includes('"accounts":')&&!r.output.includes(competitionPassword),'default audit output is readable while reports and password privacy remain intact');
+r=await run({json:false,args:['services']});
+ok(r.response.exitCode===0&&r.output.includes('Running')&&r.output.includes('Resolver')&&!r.output.includes('"running"'),'service command defaults to a labeled status table');
+r=await run({args:['audit','--json']});
+ok(r.response.exitCode!==0&&!r.report&&r.output.includes('Specify --json once'),'duplicate output flags stop before creating an audit');
 console.log(`${count} CLI checks passed with PHP 8.5 and simulated pfSense APIs.`);
 process.exit(0);

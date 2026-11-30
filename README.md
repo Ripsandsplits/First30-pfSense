@@ -1,4 +1,4 @@
-**pfSense Competition Kit 0.4.0**
+**First30 pfSense Toolkit 0.5.0**
 
 This kit provides separate commands for an opening audit, local password rotation,
 session removal, staged management restrictions, and individual service restarts.
@@ -27,7 +27,7 @@ cd First30-pfSense
 ```
 
 For an existing clone, update it with `git pull --ff-only origin main` from
-`/root/First30-pfSense`. If you transfer an archive instead, use an event-approved
+`/root/First30-pfSense`. If you transfer an archive instead, use an approved
 transfer method and extract the entire kit under `/root` with `tar -xf FILE`.
 
 Keep the whole directory together. The launcher loads the PHP files under `lib`.
@@ -42,6 +42,22 @@ The menu and log browser hold no operation lock while waiting for input, so the
 management rollback watchdog can still run. Open a fresh SSH login for the
 management confirmation step, as required by the existing workflow.
 
+**Readable console output**
+
+Audit results, account status, service lists, session information, password
+rotation previews, connectivity checks, and management plans use labeled tables.
+Long values wrap to the console width, with a 78-column default. Set `COLUMNS`
+for another width when needed. Keys and filenames are retained in full.
+
+Add `--json` to a command to retain the original JSON sections for scripts.
+Status messages still appear as text. Saved JSON reports and action logs keep
+their original structure. For example:
+
+```sh
+sh pf-start.sh audit
+sh pf-start.sh services --json
+```
+
 **View saved logs and reports**
 
 Select **11** from the main menu. A numbered list shows the newest files first,
@@ -52,7 +68,10 @@ page, `r` to refresh, and `0` to return. In the viewer, use arrows or Page Up/Pa
 Down to scroll and `q` to return. Small files may fit on one screen and return
 immediately. If `less` is unavailable, a simple paged viewer is used instead.
 
-The viewer reads files without editing them. Credential recovery files such as
+The viewer formats saved JSON and JSONL reports as tables without editing the
+files. Use `logs --file LOG_KEY --raw` to print the original file bytes. Other
+text logs retain their original contents. Malformed JSON and files larger than
+8 MiB are shown as text. Credential recovery files such as
 `config.xml` and `master.passwd.reference` are excluded; symbolic links and files
 owned by another user are skipped. Native system logs outside `/conf/pf-start`
 remain available through the pfSense GUI. Log viewing works without loading the
@@ -64,23 +83,25 @@ The same browser and files are available directly:
 sh pf-start.sh logs
 sh pf-start.sh logs --list
 sh pf-start.sh logs --file LOG_KEY
+sh pf-start.sh logs --file LOG_KEY --raw
 ```
 
 Use a key from `logs --list` for `--file`. When redirected, `logs` lists files and
-`logs --file LOG_KEY` prints the selected file without interactive paging.
+`logs --file LOG_KEY` prints the readable report without interactive paging;
+`--raw` preserves the exact file contents.
 
 The audit includes privileged accounts and why they were selected, effective
 local group privileges, SSH key-line digests, management settings, interfaces,
 routes, listening sockets, active PF/NAT rules, terminal metadata, and service
 status. Configuration review hints identify scheduled jobs, installed packages,
 and early/after-boot commands. Inspect those entries in the GUI and compare them
-with the team packet. Package-specific persistence and arbitrary sudo policies
+with the approved configuration baseline. Package-specific persistence and arbitrary sudo policies
 still need a human review.
 
 Audit reports, backups, transaction state, and a timestamped action log are kept
 under `/conf/pf-start`, with root-only permissions. The backup `config.xml`
 contains sensitive credentials, hashes, certificates, and keys. Keep it inside
-the approved competition environment. GUI session reports show opaque hashes
+your approved administration environment. GUI session reports show opaque hashes
 of session filenames, rather than usable session-cookie identifiers. The saved
 session-file list can include anonymous browser sessions.
 
@@ -104,12 +125,12 @@ for recovery; restoring this reference requires rebuilding the OS account databa
 
 **2. Review and rotate local credentials**
 
-**Enter the competition default when you receive it**
+**Enter the provided default when you receive it**
 
 1. Open `./pf-start.sh` and choose **14**, then **1**.
-2. Enter the competition's default password twice. Typing is hidden, including
+2. Enter the provided initial default password twice. Typing is hidden, including
    the confirmation. Spaces, capitalization, and punctuation are significant.
-3. The menu shows only whether a competition default is set. Run **1** for an
+3. The menu shows only whether a provided default is set. Run **1** for an
    audit; matching accounts have `known_default: true`.
 4. Choose **3** to rotate passwords. Answer **y** to the question about limiting
    rotation to known defaults, review the selected accounts, and apply when ready.
@@ -121,7 +142,7 @@ accounts remain excluded from rotation. Entering the default does not change
 any account. Each selected account still gets a separate native new-password
 prompt, and the usual backup and verification steps still run.
 
-The competition default is kept only in memory for the current menu session.
+The provided default is kept only in memory for the current menu session.
 It is not placed in command arguments or environment variables, added to kit
 files, or included in reports/logs. Reports record only the boolean
 `competition_default_supplied`. Clearing it with **14**, then **2**, removes it
@@ -155,8 +176,8 @@ sh pf-start.sh rotate --user admin --apply
 
 To target only passwords matching the enabled default checks, add
 `--defaults-only` (or answer **y** to that question in the menu). A custom password
-may still be known to Red Team, so choose
-the scope using the competition packet and your team's plan.
+may still be known to other people, so choose the scope using the approved account
+inventory and your administration plan.
 
 The kit verifies that the hash changed, the account's identity/disabled/expiration
 state stayed consistent, and managed OS hashes match the configuration. It also
@@ -210,10 +231,10 @@ If the GUI recovery fails, use the console's Restart PHP-FPM option.
 **4. Stage management restrictions using your actual topology**
 
 Identify every management ingress interface, the actual GUI/SSH TCP ports, and the
-source addresses your team and required competition staff will use. Include any
-scoring or support sources that need those management services. A port forward
+source addresses authorized administrators and support staff will use. Include any
+monitoring or support sources that need those management services. A port forward
 to an internal web server has a different destination from the firewall itself.
-Choose the ports carefully when the firewall also hosts HAProxy or another scored
+Choose the ports carefully when the firewall also hosts HAProxy or another monitored
 application. Only the selected interfaces and TCP ports are restricted.
 
 The address `192.0.2.10` below is a documentation example. Replace it with the
@@ -304,7 +325,7 @@ The special key `gui` restarts the GUI web server and PHP-FPM.
 sh pf-start.sh service-restart --service gui --apply
 ```
 
-Verify application behavior and scoring after each restart. A running process
+Verify application behavior and availability after each restart. A running process
 does not establish that the application is working for clients.
 
 **6. Check reachability and keep a change record**
@@ -315,12 +336,12 @@ sh pf-start.sh check --tcp 192.0.2.20:443 --tcp 192.0.2.30:25
 
 Use real service endpoints in place of these documentation addresses. IPv6 uses
 `--tcp '[2001:db8::20]:443'`. These probes run from the firewall and verify only TCP
-reachability. Check content, authentication, DNS behavior, and scoring from the
+reachability. Check content, authentication, DNS behavior, and availability from the
 required client network too. The command exits 2 when a target fails.
 
 Review `/conf/pf-start/actions.jsonl` and the run directories after a change. They
 record timestamps, selections, attempted changes, and verification outcomes. The
-kit retains logs and evidence. Protect backups and reports under the event rules.
+kit retains logs and evidence. Protect backups and reports under your retention policy.
 
 **7. Reboot only when deliberately selected**
 
@@ -347,10 +368,8 @@ Full integration has not been tested on an actual pfSense CE or Plus firewall.
 Native filter generation, watchdog process behavior, account prompts, PHP-FPM
 handling, and application availability must be validated on your practice VM.
 Retain console access and verify both allowed and denied management sources in
-that test. Then practice the sequence with your whole team and the event packet.
-
-Confirm your event's rules for prewritten scripts, publication, freezing, and
-approval before competition use.
+that test. Then practice the sequence with your administrators and the approved
+service inventory.
 
 **Sources used for the implementation**
 
@@ -366,4 +385,3 @@ approval before competition use.
 - Native PHP configuration generation and warning levels. https://github.com/pfsense/pfsense/blob/9363ac5b8651a1c7a333180425ce7719070f95f9/src/etc/rc.php_ini_setup
 - Native PHP-FPM startup configuration. https://github.com/pfsense/pfsense/blob/9363ac5b8651a1c7a333180425ce7719070f95f9/src/etc/rc.php-fpm_restart
 - Native filter reload implementation. https://github.com/pfsense/pfsense/blob/master/src/etc/inc/filter.inc
-- Published national competition rules. https://nationalccdc.org/rules.html

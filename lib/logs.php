@@ -67,9 +67,40 @@ function log_terminal() {
     return stream_isatty(STDIN) && stream_isatty(STDOUT);
 }
 
-function view_log($entry) {
-    $handle = open_log($entry);
+function readable_log($handle, $entry, $raw) {
+    if ($raw || \FirewallCli\json_mode() || !preg_match('/\.(json|jsonl)$/iD', $entry['path'], $match)) { return $handle; }
+    $data = stream_get_contents($handle, 8388609);
+    rewind($handle);
+    if ($data === false || strlen($data) > 8388608) { return $handle; }
+    if (strtolower($match[1]) === 'jsonl') {
+        $decoded = [];
+        foreach (preg_split('/\R/', $data) as $line) {
+            if (trim($line) === '') { continue; }
+            $item = json_decode($line, true);
+            if (json_last_error() !== JSON_ERROR_NONE) { return $handle; }
+            $decoded[] = $item;
+        }
+    } else {
+        $decoded = json_decode($data, true);
+        if (json_last_error() !== JSON_ERROR_NONE) { return $handle; }
+    }
+    $formatted = tmpfile();
+    if ($formatted === false) { fail('Could not allocate the report viewer.'); }
+    ob_start();
     try {
+        \FirewallCli\render($decoded);
+        $text = ob_get_contents();
+    } finally { ob_end_clean(); }
+    if (fwrite($formatted, $text) !== strlen($text)) { fclose($formatted); fail('Could not format the saved report.'); }
+    rewind($formatted);
+    return $formatted;
+}
+
+function view_log($entry, $raw = false) {
+    $handle = open_log($entry);
+    $source = $handle;
+    try {
+        $handle = readable_log($source, $entry, $raw);
         if (!log_terminal()) {
             if (fpassthru($handle) === false) { fail('Could not read the log.'); }
             return;
@@ -98,10 +129,11 @@ function view_log($entry) {
         }
     } finally {
         fclose($handle);
+        if ($source !== $handle) { fclose($source); }
     }
 }
 
-function browse_logs() {
+function browse_logs($raw = false) {
     $page = 0;
     while (true) {
         $files = log_files();
@@ -112,10 +144,11 @@ function browse_logs() {
         $pages = (int)ceil(count($files) / 15);
         $page = min($page, $pages - 1);
         echo "\nSaved logs and reports, newest first (page ", $page + 1, '/', $pages, ")\n";
+        $rows = [];
         foreach (array_slice($files, $page * 15, 15, true) as $index => $file) {
-            printf("%3d) %s  %d bytes  %s\n", $index + 1, $file['modified_utc'],
-                $file['size_bytes'], log_label($file['path']));
+            $rows[] = [$index + 1, $file['modified_utc'], $file['size_bytes'], log_label($file['path'])];
         }
+        \FirewallCli\table(['#','Modified (UTC)','Bytes','File'], $rows, [3,20,5,8]);
         echo "Number to view, n = next, p = previous, r = refresh, 0 = back: ";
         $reply = fgets(STDIN);
         if ($reply === false) { return 0; }
@@ -125,7 +158,7 @@ function browse_logs() {
         if ($reply === 'p') { $page = max($page - 1, 0); continue; }
         if ($reply === 'r') { continue; }
         if (ctype_digit($reply) && isset($files[(int)$reply - 1])) {
-            try { view_log($files[(int)$reply - 1]); }
+            try { view_log($files[(int)$reply - 1], $raw); }
             catch (Throwable $error) { echo 'Log viewer: ', $error->getMessage(), "\n"; }
         } else {
             echo "Choose a number from the list.\n";
@@ -134,12 +167,12 @@ function browse_logs() {
 }
 
 function logs_main($arguments) {
-    $options = options_for($arguments, ['--list' => false, '--file' => true]);
+    $options = options_for($arguments, ['--list' => false, '--file' => true, '--raw' => false]);
     $key = single_option($options, '--file');
     if (isset($options['--list']) && $key !== null) { fail('Choose --list or --file KEY.'); }
     if ($key !== null) {
         foreach (log_files() as $entry) {
-            if ($entry['key'] === $key) { view_log($entry); return 0; }
+            if ($entry['key'] === $key) { view_log($entry, isset($options['--raw'])); return 0; }
         }
         fail('No saved log matches that key. Run logs --list again.');
     }
@@ -147,5 +180,5 @@ function logs_main($arguments) {
         output_json(['directory' => PF_START_STATE, 'files' => log_files()]);
         return 0;
     }
-    return browse_logs();
+    return browse_logs(isset($options['--raw']));
 }

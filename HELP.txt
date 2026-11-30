@@ -1,4 +1,4 @@
-pfSense Competition Kit 0.4.0
+First30 pfSense Toolkit 0.5.0
 
 Run from console menu option 8, in the extracted kit directory.
 Read README.md before the first use on a practice VM.
@@ -22,12 +22,12 @@ Read README.md before the first use on a practice VM.
   sh pf-start.sh management-confirm --token TOKEN --access-tested --apply
   sh pf-start.sh management-rollback --token TOKEN --apply
   sh pf-start.sh management-status
-  sh pf-start.sh logs [--list | --file LOG_KEY]
+  sh pf-start.sh logs [--list | --file LOG_KEY] [--raw]
   sh pf-start.sh reboot --console-ready --apply
 
 No arguments in a terminal: interactive menu. Otherwise the default is audit.
 Select 11 in the menu to browse saved logs/reports; q leaves the log viewer.
-Select 14 to enter, replace, or clear the competition default password.
+Select 14 to enter, replace, or clear the provided default password.
 Entry is hidden and lasts only for the current menu session. It augments
 the built-in pfsense, username, and empty-password checks in audit/rotation.
 Use logs --list to list file keys without opening the interactive browser.
@@ -35,5 +35,9 @@ Most commands preview unless --apply is present; the menu prompts to apply.
 Management trial rules become persistent only after management-confirm.
 The operator's current terminal is always excluded from sessions-kill.
 Reboot is an explicitly selected, disruptive operation.
-TCP checks demonstrate reachability. Verify application content and scoring
+TCP checks demonstrate reachability. Verify application content and availability
 from the required client network as well.
+
+Console data uses readable tables. Add --json for the original JSON sections.
+Saved JSON reports keep their structure. Use logs --file LOG_KEY --raw for
+exact file contents. Native status messages remain plain text.

@@ -8,7 +8,7 @@ const php = new PHP(await loadNodeRuntime('8.5', { emscriptenOptions: { processI
 const lib = new URL('../lib/', import.meta.url);
 for (const p of ['/kit/lib','/conf/pf-start/runs/first','/conf/pf-start/runs/second',
   '/conf/pf-start/diagnostics','/conf/pf-start/management','/outside']) php.mkdirTree(p);
-for (const name of ['accounts.php','defaults.php','core.php','diagnostics.php','logs.php','management.php','sessions.php','pf-start.php']) {
+for (const name of ['accounts.php','defaults.php','core.php','presentation.php','diagnostics.php','logs.php','management.php','sessions.php','pf-start.php']) {
   php.writeFile('/kit/lib/'+name, fs.readFileSync(new URL(name,lib),'utf8'));
 }
 const seed = {'actions.jsonl':'{"action":"fixture"}\n',
@@ -27,9 +27,9 @@ symlink('/outside/hidden.log','/conf/pf-start/link.log');symlink('/outside','/co
 `});
 let checks=0;
 function ok(value,label){assert.ok(value,label);checks++;}
-async function run(args=['logs','--list'],{interactive=false,input='',extra=''}={}){
+async function run(args=['logs','--list'],{interactive=false,input='',extra='',json=true}={}){
   php.writeFile('/input.txt',input);
-  const options=Buffer.from(JSON.stringify({args,interactive})).toString('base64');
+  const options=Buffer.from(JSON.stringify({args:json?[...args,'--json']:args,interactive})).toString('base64');
   let response;
   try{
     response=await php.run({code:`<?php
@@ -59,6 +59,14 @@ ok(JSON.stringify(JSON.parse(response.text).files.map(x=>x.key))===JSON.stringif
 const entry=files.find(x=>x.path==='runs/second/audit.json');
 response=await run(['logs','--file',entry.key]);
 ok(response.exitCode===0&&response.text===seed[entry.path],'selected file streams its exact content when redirected');
+response=await run(['logs','--file',entry.key],{json:false});
+ok(response.exitCode===0&&response.text.includes('Audit')&&response.text.includes('second')&&response.text!==seed[entry.path],'saved JSON reports use readable tables by default');
+response=await run(['logs','--file',entry.key,'--raw'],{json:false});
+ok(response.exitCode===0&&response.text===seed[entry.path],'raw mode returns exact saved bytes');
+response=await run(['logs','--file',files.find(x=>x.path==='actions.jsonl').key],{json:false});
+ok(response.exitCode===0&&response.text.includes('Action')&&response.text.includes('fixture'),'action JSONL files are formatted as readable records');
+response=await run(['logs','--file',files.find(x=>x.path==='garbled.json').key],{json:false});
+ok(response.exitCode===0&&response.text===seed['garbled.json']&&php.readFileAsText('/conf/pf-start/'+entry.path)===seed[entry.path],'unstructured text falls back without modifying the saved report');
 for(const args of [['logs','--file','../../outside/hidden.log'],['logs','--list','--file',entry.key],['logs','--unknown']]){
  response=await run(args);
  ok(response.exitCode!==0&&!response.text.includes('OUTSIDE LOG'),'invalid log selection/options fail without exposing other files');

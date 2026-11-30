@@ -40,5 +40,10 @@ Password transport is simulated in PHP WebAssembly; the shell tests exercise
 real pipes and terminal handling with a recording backend.
 
 Passing these tests does not establish compatibility with every pfSense release.
+`check-presentation.mjs` checks table layout, readable status labels, narrow
+console wrapping, intact selection keys, UTF-8, and terminal-control filtering.
+The CLI and log-browser suites check default tables, optional JSON sections,
+readable saved reports, and exact raw-file access without changing the files.
+
 Validate native service status, PHP-FPM storage, interactive credential prompts,
 filter rules, and application availability on a practice VM with console access.

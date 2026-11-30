@@ -2,7 +2,7 @@
 namespace PFStart;
 use RuntimeException;
 use Throwable;
-/* pfSense Competition Kit CLI. PHP 7.4+ and modern pfSense APIs. */
+/* First30 pfSense Toolkit CLI. PHP 7.4+ and modern pfSense APIs. */
 /* Compatibility hotfix 1: current config_read_file() plus legacy parse_config(). */
 ini_set('display_errors', 'stderr');
 error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED);
@@ -210,7 +210,7 @@ function restart_service($options) {
         fail('Service did not return to running state within 15 seconds. Inspect its logs.');
     }
     record_action('service-restart-process-verified', ['key' => $key]);
-    echo "The service reports running. Verify its application response and scoring.\n";
+    echo "The service reports running. Verify its application response and availability.\n";
 }
 
 function kill_terminal_sessions($options) {
@@ -372,7 +372,7 @@ function audit_firewall() {
         'competition_default_supplied' => $report['competition_default_supplied'],
         'ssh' => $report['ssh'], 'configuration_review' => $report['configuration_review'],
         'native_warnings' => $report['native_warnings']]);
-    echo "Compare required services from the competition packet with live scoring and client tests.\n";
+    echo "Compare required services from the approved service inventory with service availability and client tests.\n";
 }
 
 function main($arguments) {
@@ -470,6 +470,7 @@ try {
     if (php_uname('s') !== 'FreeBSD' || !function_exists('posix_geteuid') || posix_geteuid() !== 0) {
         fail('Run this kit from a root pfSense shell.');
     }
+    $argv = array_merge([$argv[0]], \FirewallCli\output_arguments(array_slice($argv, 1)));
     register_shutdown_function(__NAMESPACE__ . '\\clear_competition_default');
     if (in_array($argv[1] ?? 'audit', ['audit', 'rotate'], true)) {
         load_competition_default();

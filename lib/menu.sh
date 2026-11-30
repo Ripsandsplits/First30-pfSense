@@ -27,7 +27,7 @@ menu_secret_read() {
 }
 
 menu_set_default() {
-    menu_secret_read 'Competition default password (hidden; blank cancels): ' || { unset menu_secret_reply; return 0; }
+    menu_secret_read 'Provided default password (hidden; blank cancels): ' || { unset menu_secret_reply; return 0; }
     if [ -z "$menu_secret_reply" ]; then
         unset menu_secret_reply
         printf 'Previous setting kept.\n'
@@ -41,13 +41,13 @@ menu_set_default() {
     fi
     menu_password_first=$menu_secret_reply
     unset menu_secret_reply
-    if ! menu_secret_read 'Confirm competition default password (hidden): '; then
+    if ! menu_secret_read 'Confirm provided default password (hidden): '; then
         unset menu_password_first menu_secret_reply
         return 0
     fi
     if [ "$menu_password_first" = "$menu_secret_reply" ]; then
         menu_competition_password=$menu_password_first
-        printf 'Competition default set for this menu session.\n'
+        printf 'Provided default set for this menu session.\n'
     else
         printf 'Entries did not match. Previous setting kept.\n'
     fi
@@ -57,7 +57,7 @@ menu_set_default() {
 menu_defaults() {
     cat <<'MENU'
 
-Competition default password
+Provided default password
   1) Enter or replace the password
   2) Clear it from this menu session
   0) Back
@@ -65,7 +65,7 @@ MENU
     menu_read 'Select: ' || return 0
     case "$menu_reply" in
         1) menu_set_default ;;
-        2) menu_clear_default; printf 'Competition default cleared. Built-in checks still apply.\n' ;;
+        2) menu_clear_default; printf 'Provided default cleared. Built-in checks still apply.\n' ;;
         0) return 0 ;;
         *) printf 'Choose a number from the list.\n' ;;
     esac
@@ -236,9 +236,9 @@ menu_main() {
         printf '\n'
         sed -n '1p' "$kit_dir/HELP.txt"
         if [ -n "${menu_competition_password-}" ]; then
-            printf 'Competition default: set for this menu session\n'
+            printf 'Provided default: set for this menu session\n'
         else
-            printf 'Competition default: not set (built-in checks only)\n'
+            printf 'Provided default: not set (built-in checks only)\n'
         fi
         cat <<'MENU'
   1) Opening audit
@@ -254,7 +254,7 @@ menu_main() {
  11) View saved logs and reports
  12) Help and command reference
  13) Reboot
- 14) Set or clear competition default password
+ 14) Set or clear provided default password
   0) Exit
 MENU
         menu_read 'Select: ' || { menu_clear_default; return 0; }

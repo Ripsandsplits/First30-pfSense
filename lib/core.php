@@ -2,8 +2,9 @@
 namespace PFStart;
 use RuntimeException;
 use Throwable;
+require_once(__DIR__ . '/presentation.php');
 /* Shared input validation, local evidence storage, and rule construction. */
-const PF_START_VERSION = '0.4.0';
+const PF_START_VERSION = '0.5.0';
 const PF_START_STATE = '/conf/pf-start';
 
 function options_for($arguments, $allowed) {
@@ -259,5 +260,9 @@ function management_rules($spec, $token, $enforced, $trackerBase) {
 }
 
 function output_json($value) {
+    if (!\FirewallCli\json_mode()) {
+        \FirewallCli\render($value);
+        return;
+    }
     echo json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), "\n";
 }

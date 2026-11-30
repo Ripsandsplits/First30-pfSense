@@ -11,7 +11,7 @@ for (const d of ['lib','pages','sessions','etc','state']) fs.mkdirSync(root+'/'+
 const php = new PHP(await loadNodeRuntime('8.5',{emscriptenOptions:{processId:502}}));
 php.mkdirTree(root);
 await php.mount(root,createNodeFsMountHandler(root));
-for(const name of ['accounts.php','defaults.php','core.php','diagnostics.php','logs.php','sessions.php','management.php','pf-start.php']) {
+for(const name of ['accounts.php','defaults.php','core.php','presentation.php','diagnostics.php','logs.php','sessions.php','management.php','pf-start.php']) {
  let source=fs.readFileSync(path.resolve(new URL('../lib/',import.meta.url).pathname)+'/'+name,'utf8');
  if(name==='pf-start.php') source=source.split("\ntry {\n    if (php_uname")[0];
  source=source.replaceAll('/conf/pf-start',root+'/state')
@@ -100,7 +100,7 @@ function reset(){
 }
 function write(){fs.writeFileSync(root+'/fixture.json',JSON.stringify(fixture));fs.writeFileSync(root+'/config.xml',JSON.stringify(config));fs.writeFileSync(root+'/master.passwd',os.map(r=>r.join(':')).join('\n')+'\n');fs.writeFileSync(root+'/group','wheel:*:0:root,admin\n');}
 async function run(code){
- const prefix=`<?php if(!defined('STDERR'))define('STDERR',fopen('php://stderr','w'));if(!defined('STDOUT'))define('STDOUT',fopen('php://stdout','w')); require '${root}/native.php'; require '${root}/lib/pf-start.php';`;
+ const prefix=`<?php $GLOBALS['FIREWALL_CLI_FORMAT']='json'; if(!defined('STDERR'))define('STDERR',fopen('php://stderr','w'));if(!defined('STDOUT'))define('STDOUT',fopen('php://stdout','w')); require '${root}/native.php'; require '${root}/lib/pf-start.php';`;
  const suffix=`echo "\\n__RESULT__",json_encode(['writes'=>$writes,'commands'=>$commands]);`;
  let r;try{r=await php.run({code:prefix+code+suffix});}catch(e){if(!e.response)throw e;r=e.response;}
  if(r.errors)throw new Error(r.errors+'\n'+r.text);

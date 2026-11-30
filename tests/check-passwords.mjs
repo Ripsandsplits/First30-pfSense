@@ -6,7 +6,7 @@ import { loadNodeRuntime } from '@php-wasm/node';
 
 const php=new PHP(await loadNodeRuntime('8.5',{emscriptenOptions:{processId:621}}));
 for(const p of ['/kit/lib','/etc','/usr/local/www'])php.mkdirTree(p);
-for(const name of ['accounts.php','defaults.php','core.php'])php.writeFile('/kit/lib/'+name,fs.readFileSync(new URL('../lib/'+name,import.meta.url),'utf8'));
+for(const name of ['accounts.php','defaults.php','core.php','presentation.php'])php.writeFile('/kit/lib/'+name,fs.readFileSync(new URL('../lib/'+name,import.meta.url),'utf8'));
 const password='  fixture \' " $() \\ ` ☃  ';
 const encoded=Buffer.from(password).toString('base64');
 let count=0;

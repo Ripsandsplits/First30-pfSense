@@ -15,7 +15,7 @@ function competition_default_is_set() {
 function read_competition_default($stream) {
     clear_competition_default();
     if (!is_resource($stream)) {
-        fail('Cannot read the competition default password. Enter it again in the menu.');
+        fail('Cannot read the provided default password. Enter it again in the menu.');
     }
     // The menu sends one newline-terminated value on a private pipe. Bound the
     // read and reject malformed input without including any of it in errors.

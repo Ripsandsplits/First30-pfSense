@@ -1,5 +1,5 @@
 #!/bin/sh
-# pfSense Competition Kit 0.4.0. Use console menu option 8.
+# First30 pfSense Toolkit 0.5.0. Use console menu option 8.
 # Each mutating operation requires --apply. An interactive shell opens the menu.
 set -eu
 set +x
