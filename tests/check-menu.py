@@ -115,9 +115,15 @@ sys.exit(7 if args and args[0]==os.environ.get('PF_TEST_FAIL') else 0)
     check(not actual and "Choose a number" in output, "invalid selection does not run a command")
     actual, output = drive("")
     check(not actual, "EOF exits without a busy loop")
+    for number, kind in [(15, 'users'), (16, 'keys')]:
+        actual, output = drive(f"{number}\n\n0\n")
+        check(actual == [['access-menu', '--kind', kind]], 'numbered access selector route: ' + kind)
     definitions = (repo / 'lib/pf-start.php').read_text().split('$definitions = [', 1)[1].split('];', 1)[0]
     commands = set(re.findall(r"'([a-z][a-z-]*)'\s*=>\s*\[", definitions))
-    check(commands <= seen_commands, 'every native tool has an exercised menu route')
+    # These operations are selected inside the real PHP access menu, exercised
+    # in check-access.mjs; the recording shell backend stops at that child.
+    access_commands = {'users', 'keys', 'users-disable', 'users-enable', 'keys-disable', 'keys-enable'}
+    check(commands - access_commands <= seen_commands, 'every native tool has an exercised menu route')
 
     # Exercise the actual launcher too, replacing only host dependency paths/checks.
     (root / "lib").mkdir()
@@ -133,7 +139,8 @@ sys.exit(7 if args and args[0]==os.environ.get('PF_TEST_FAIL') else 0)
                             ("/etc/inc/config.inc", "config.inc"), ("/usr/bin/lockf", "lockf")]:
         launcher = launcher.replace(native, str(root / fixture))
     (root / "pf-start.sh").write_text(launcher)
-    for args, expected, locked in [([], [], True), (["audit"], ["audit"], True), (["logs", "--list"], ["logs", "--list"], False)]:
+    for args, expected, locked in [([], [], True), (["audit"], ["audit"], True), (["logs", "--list"], ["logs", "--list"], False),
+                                    (["access-menu", "--kind", "users"], ["access-menu", "--kind", "users"], False)]:
         trace.unlink(missing_ok=True)
         locks.unlink(missing_ok=True)
         result = subprocess.run(["/bin/sh", str(root / "pf-start.sh")] + args,

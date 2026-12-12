@@ -22,6 +22,18 @@ deduplication, visible kit warnings, and error-handler restoration.
 `check-regressions.mjs` covers account targeting and credential verification,
 session selection and removal, service identity, management restrictions,
 confirmation, rollback, and concurrent saved-configuration edits.
+It also checks that a native `write_config()` result of `-1` cannot report a
+confirmed trial or successfully saved rollback.
+
+`check-access.mjs` exercises the production user/key handlers with simulated
+native account synchronization. It covers numbered multi-selection and menu
+previews, whole-selection refusal, operator ancestry, protected recovery users,
+last-administrator protection, disabled flag normalization after XML saves,
+configuration fingerprints, hash/path mismatches, key fingerprints, quoted
+options, duplicate credentials, reversible disabled-key comments and failure
+evidence. It checks both native lock and unlock failures rather than trusting a
+void account API return. These are contract fixtures, not SSH authentication
+tests on FreeBSD.
 
 `check-menu.py` drives the actual shell menu against a recording backend and
 checks command arguments, previews, cancellations, errors, and submenu routing.

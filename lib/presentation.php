@@ -140,7 +140,23 @@ function records_have($rows, $fields) {
     return true;
 }
 
-function records($rows) {
+function records($rows, $showKeyIds = true) {
+    if (records_have($rows, ['number','user','key_id','fingerprint'])) {
+        table(['#','User','Status','Key / fingerprint / comment','Review'], array_map(function ($r) {
+            return [$r['number'], $r['user'], $r['disabled'] ? 'Disabled' : 'Active',
+                $r['type'] . "\n" . $r['fingerprint'] . "\n" . $r['comment'],
+                $r['review'] ?: (($r['options_present'] ? 'Options present. ' : '') .
+                    ($r['other_active_copies'] ? 'Other active copies: ' . $r['other_active_copies'] : ''))];
+        }, $rows), [1,6,6,12,6]);
+        if ($showKeyIds) { foreach ($rows as $r) { echo 'Key ', $r['number'], ' ID: ', clean($r['key_id']), "\n"; } }
+        return;
+    }
+    if (records_have($rows, ['number','user','can_disable','protection'])) {
+        table(['#','User','UID','Status','Access / protection'], array_map(function ($r) {
+            return [$r['number'], $r['user'], $r['uid'], $r['disabled'] ? 'Disabled' : ($r['expired'] ? 'Expired' : 'Enabled'),
+                $r['protection'] ?: ($r['privileged'] ? 'Privileged account' : 'Local account')];
+        }, $rows), [1,6,3,6,12]); return;
+    }
     if (records_have($rows, ['key','name','running'])) {
         table(['Key','Service','Status','Description'], array_map(function ($r) {
             return [$r['key'], $r['name'], $r['running'] ? 'Running' : 'Stopped', $r['description'] ?? ''];

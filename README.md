@@ -1,4 +1,4 @@
-**First30 pfSense Toolkit 0.5.0**
+**First30 pfSense Toolkit 0.6.0**
 
 This kit provides separate commands for an opening audit, local password rotation,
 session removal, staged management restrictions, and individual service restarts.
@@ -14,6 +14,11 @@ Tools that change credentials, sessions, services, or rules show a preview and
 prompt before applying it. Reboot requires typing `REBOOT`. Existing command-line
 options still work. With redirected input/output, no arguments retain the audit
 default; use an explicit command such as `audit` in scripts or pipelines.
+
+Version 0.6.0 adds **15: local user access** and **16: SSH key access**. Both
+offer numbered multi-selection, previews, disable/re-enable actions and a
+configuration fingerprint to reject a selection if the saved configuration
+changes while you review it. No entries are selected by default.
 
 **1. Download the kit and run the opening audit**
 
@@ -41,6 +46,9 @@ through the same launcher and native checks as their command-line equivalents.
 The menu and log browser hold no operation lock while waiting for input, so the
 management rollback watchdog can still run. Open a fresh SSH login for the
 management confirmation step, as required by the existing workflow.
+
+The account/key selection menus also release the operation lock while waiting.
+Each preview/apply child command obtains the normal lock for its own operation.
 
 **Readable console output**
 
@@ -194,6 +202,77 @@ Earlier successful changes remain active. A native tool can change a password
 before reporting a failure, so inspect the account whose attempt was interrupted.
 Retry using the credentials that are now active. Coordinate with teammates and
 avoid concurrent GUI configuration edits during password rotation.
+
+**2a. Select users and SSH keys to disable or re-enable**
+
+Run `sh pf-start.sh`, then select **15** for users or **16** for SSH keys:
+
+1. Choose **1** to disable entries, **2** to re-enable entries, or **3** to list.
+2. Read the numbered table. Enter row numbers separated by spaces or commas,
+   such as `2 4` or `2,4`. Enter `0` or leave the selection blank to cancel.
+3. Review the exact account names or key fingerprints in the preview. The
+   key table shows owner, type, OpenSSH SHA256 fingerprint, comment and status.
+   Quoted key restrictions are retained; forced-command option values and full
+   key bodies are not printed.
+4. Confirm the change. Disabling access also asks you to verify that recovery
+   console access is available. Applying without that confirmation is refused.
+5. Open a fresh login to check the intended result. Existing terminal, GUI and
+   VPN sessions are not ended by these operations; revoke sessions separately.
+
+The user list includes configured local users and privileged OS-only accounts.
+**UID-0, built-in system and detected operator accounts cannot be disabled.**
+OS-only accounts are listed for review and require native administration tools.
+The user handler checks the login name, terminal accounting and process ancestry
+to protect a non-root login that used `sudo` or `su`. Disabling the last enabled
+local administrator is refused. Re-enabling removes the disabled flag without
+granting new privileges or clearing an expiration date; an expired or non-shell
+account can remain unable to log in to SSH.
+
+SSH key selection applies to entries in **User Manager's authorized-keys field**.
+Disabling replaces the selected entry with a tagged, inactive comment containing
+the recoverable original line. This persists in `config.xml` and lets the same
+menu re-enable it with its original options and comment. Ordinary comments and
+unselected entries are retained; line endings are normalized to LF. Key IDs can
+change after an edit, so list keys again before re-enabling them. If the same key
+material appears elsewhere, the preview reports how many unselected active
+copies will remain. A malformed or unsupported key line is visible for review
+but is not automatically enabled or disabled.
+
+Both workflows use native configuration and `local_user_set()` synchronization,
+with a protected backup before applying. They check saved configuration, native
+account identity/lock/shell state and generated `authorized_keys` files. Key
+changes also verify that unrelated OS account state and root's password remain
+unchanged. HA synchronization, remote GUI authentication, mismatched account
+hashes, unexpected key paths, symlinks and runtime keys that differ from User
+Manager block automated changes. This avoids silently overwriting OS-only keys
+or unrelated account changes. Keys in custom SSH locations and remote directory
+identities remain outside this handler.
+
+Direct commands are available too:
+
+```sh
+sh pf-start.sh users
+sh pf-start.sh users-disable --user oldops
+sh pf-start.sh users-disable --user oldops --console-ready --apply
+sh pf-start.sh users-enable --user oldops --apply
+sh pf-start.sh keys
+sh pf-start.sh keys --user admin
+sh pf-start.sh keys-disable --key KEY_ID
+sh pf-start.sh keys-disable --key KEY_ID --console-ready --apply
+sh pf-start.sh keys-enable --key KEY_ID --apply
+```
+
+Use real names and a full key ID from the current list; repeat `--user` or `--key`
+for multiple selections. The interactive menus supply `--expect-config HASH`
+automatically to bind apply to the reviewed configuration. Direct command users
+can pass the `config_sha256` from a preview for the same check.
+
+Native account updates can fail after configuration or some OS state has changed.
+The handler stops and records `access-change-needs-review` with the backup path;
+it does not claim an automatic rollback. Use console access and User Manager to
+reconcile the selected accounts before retrying. For an ordinary successful
+change, use the matching re-enable action to undo it. Earlier backup files remain
+available for native configuration recovery.
 
 **3. Review and remove unwanted sessions**
 
@@ -363,6 +442,13 @@ handling of ambiguous session storage, privilege inheritance, account selection,
 credential verification, CIDR validation, operator-session protection, management previews,
 staging, enforcement, confirmation, rollback, concurrent saved-configuration edits,
 service targeting, and saved-session removal.
+The access checks cover multi-selection, stale lists, protected accounts,
+duplicate key copies, quoted key options, reversible key entries, native disabled
+flag normalization, save failures and native account/key verification. Both access
+menus keep the watchdog's operation lock free while waiting for input.
+
+The configuration-save checks also recognize pfSense's negative failure return
+when confirming or saving a management rollback.
 
 Full integration has not been tested on an actual pfSense CE or Plus firewall.
 Native filter generation, watchdog process behavior, account prompts, PHP-FPM
@@ -381,6 +467,9 @@ service inventory.
 - State-table behavior after rule changes. https://docs.netgate.com/pfsense/en/latest/troubleshooting/firewall.html
 - Configuration storage and dynamically generated runtime files. https://docs.netgate.com/pfsense/en/latest/config/xml-configuration-file.html
 - Native account logic. https://github.com/pfsense/pfsense/blob/master/src/etc/inc/auth.inc
+- User disabled flags and SSH key settings. https://docs.netgate.com/pfsense/en/latest/usermanager/users.html
+- Native User Manager save/sync sequence. https://github.com/pfsense/pfsense/blob/master/src/usr/local/www/system_usermanager.php
+- Native configuration save return values. https://github.com/pfsense/pfsense/blob/master/src/etc/inc/config.lib.inc
 - Native session helper, reviewed at a pinned source revision. https://github.com/pfsense/pfsense/blob/9363ac5b8651a1c7a333180425ce7719070f95f9/src/etc/inc/phpsessionmanager.inc
 - Native PHP configuration generation and warning levels. https://github.com/pfsense/pfsense/blob/9363ac5b8651a1c7a333180425ce7719070f95f9/src/etc/rc.php_ini_setup
 - Native PHP-FPM startup configuration. https://github.com/pfsense/pfsense/blob/9363ac5b8651a1c7a333180425ce7719070f95f9/src/etc/rc.php-fpm_restart

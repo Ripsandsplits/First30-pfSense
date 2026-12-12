@@ -11,7 +11,7 @@ for (const d of ['lib','pages','sessions','etc','state']) fs.mkdirSync(root+'/'+
 const php = new PHP(await loadNodeRuntime('8.5',{emscriptenOptions:{processId:502}}));
 php.mkdirTree(root);
 await php.mount(root,createNodeFsMountHandler(root));
-for(const name of ['accounts.php','defaults.php','core.php','presentation.php','diagnostics.php','logs.php','sessions.php','management.php','pf-start.php']) {
+for(const name of ['accounts.php','access.php','defaults.php','core.php','presentation.php','diagnostics.php','logs.php','sessions.php','management.php','pf-start.php']) {
  let source=fs.readFileSync(path.resolve(new URL('../lib/',import.meta.url).pathname)+'/'+name,'utf8');
  if(name==='pf-start.php') source=source.split("\ntry {\n    if (php_uname")[0];
  source=source.replaceAll('/conf/pf-start',root+'/state')
@@ -51,7 +51,7 @@ namespace {
  function config_set_path($path,$value){global $config;$ref=&$config;foreach(explode('/',$path) as $k){if(!isset($ref[$k]))$ref[$k]=[];$ref=&$ref[$k];}$ref=$value;}
  function config_del_path($path){global $config;$keys=explode('/',$path);$last=array_pop($keys);$ref=&$config;foreach($keys as $k){if(!isset($ref[$k]))return;$ref=&$ref[$k];}unset($ref[$last]);}
  function parse_config($fresh=false){return json_decode(file_get_contents('${root}/config.xml'),true);}
- function write_config($description=''){global $writes,$config;$writes++;file_put_contents('${root}/config.xml',json_encode($config));return true;}
+ function write_config($description=''){global $writes,$config,$fixture;$writes++;if(!empty($fixture['save_fail']))return -1;file_put_contents('${root}/config.xml',json_encode($config));return true;}
  function local_user_get_groups($user,$all=false){$r=$all?['all']:[];foreach(config_get_path('system/group',[])as$g){if(in_array($user['uid'],$g['member']??[]))$r[]=$g['name'];}return $r;}
  function auth_get_authserver($mode){return ['type'=>$mode==='Remote'?'ldap':'Local Auth'];}
  function phpsession_begin(){session_save_path('${root}/sessions');}
@@ -213,6 +213,19 @@ ok(r.output==='EXPECTED_ERROR','same SSH connection cannot confirm enforcement')
 fixture.env.SSH_CONNECTION='192.0.2.10 50001 192.0.2.1 22';write();
 r=await run(`PFStart\\confirm_management(${jsphp({'--token':[tx.token],'--apply':true,'--access-tested':true})});`);
 ok(r.meta.writes===1,'new allowed SSH connection can confirm');
+
+reset();r=await run(`PFStart\\stage_management(${jsphp({...stage,'--apply':true,'--console-ready':true})});`);
+tx=JSON.parse(fs.readFileSync(root+'/state/management/pending.json'));
+r=await run(`PFStart\\enforce_management(${jsphp({'--token':[tx.token],'--apply':true,'--access-tested':true})});`);
+fixture.save_fail=true;write();
+r=await thrown(`PFStart\\confirm_management(${jsphp({'--token':[tx.token],'--apply':true,'--access-tested':true})})`);
+ok(r.output==='EXPECTED_ERROR'&&JSON.parse(fs.readFileSync(root+'/state/management/pending.json')).phase==='committing','negative native save result cannot mark a management trial confirmed');
+fixture.save_fail=false;write();
+r=await run(`$t=PFStart\\transaction_for_token('${tx.token}');PFStart\\overlay_management_rules($t,true);write_config('simulate interrupted commit');`);
+config=JSON.parse(fs.readFileSync(root+'/config.xml'));
+fixture.save_fail=true;write();
+r=await thrown(`PFStart\\rollback_management(PFStart\\transaction_for_token('${tx.token}'))`);
+ok(r.output==='EXPECTED_ERROR'&&JSON.parse(fs.readFileSync(root+'/state/management/pending.json')).phase!=='rolled-back','negative native save result cannot report a persisted rollback');
 
 reset();os.find(x=>x[0]==='rogue')[6]='1';write();
 r=await expr(`PFStart\\rotation_targets(PFStart\\account_inventory(),[],false)`);

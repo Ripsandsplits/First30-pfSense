@@ -1,0 +1,48 @@
+First30 pfSense Toolkit 0.6.0 validation
+Date: December 11, 2026 (America/Los_Angeles)
+
+300 automated checks passed on Linux using PHP 8.5.12 in WebAssembly,
+Node.js 24.24.0, Python 3 and the actual POSIX shell menu/launcher:
+
+  Presentation                          19
+  Shell menu/launcher                   64
+  Provided-default password handling    21
+  Saved-log browser                     25
+  Whole CLI                             46
+  Existing behavior/native API fixtures 62
+  User/key access                       63
+  Total                                300
+
+The complete suite passed with 62 access checks; the final access-only run
+passed 63 after adding the active-key-count regression. The other component
+results above remain from the completed full-suite run.
+
+All 12 PHP files parsed with TOKEN_PARSE under PHP 8.5.12. The three shell
+files (launcher, menu and rollback watchdog) passed individual sh -n checks.
+git diff --check passed.
+
+New access coverage includes protected UID-0 and OS-only accounts, detected
+operator/sudo ancestry, multi-user previews and apply, no implicit selection,
+console readiness, last-administrator protection, HA/remote-auth refusal,
+stale configuration fingerprints, XML disabled-flag normalization, actual
+lock/unlock state verification, negative save results, reversible key entries,
+OpenSSH SHA256 key fingerprints, quoted options, security-key/certificate
+types, duplicate active key copies, path/hash mismatches, symlink refusal,
+changed key identities, partial-failure evidence and numbered menu routing.
+
+Native configuration-save failure tests also cover management confirmation
+and persisted rollback. A -1 result cannot report success.
+
+Host commands, configuration storage and native pfSense account/service/filter
+APIs are simulated. These are not real SSH authentication tests. No firewall,
+router accounts, services or external system settings were changed by tests.
+Full native pfSense CE/Plus integration, fresh logins, key rejection/restoration,
+GUI/VPN behavior and reboot persistence remain to be checked on a practice VM
+with console access. Existing sessions are deliberately left active.
+
+Native source reviewed for the access implementation:
+  auth.inc blob: 515f5caa9d16f4615d4116bf194ad4c28a540d3e
+  system_usermanager.php blob: 5abf5ae66a2662582dd11b5f2d3b4ec7e297fb28
+  config.lib.inc blob: 939dfef5350e9a396d8236a283efe84563529b74
+Repository: https://github.com/pfsense/pfsense
+The reviewed source does not establish the package contents of every image.

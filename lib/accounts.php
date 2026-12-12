@@ -139,7 +139,7 @@ function account_inventory($requested = []) {
         $keyLines = preg_split('/\R/', trim($keys === false ? '' : $keys));
         $keyDigests = [];
         foreach ($keyLines as $line) {
-            if (trim($line) !== '') {
+            if (trim($line) !== '' && substr(ltrim($line), 0, 1) !== '#') {
                 $keyDigests[] = hash('sha256', trim($line));
             }
         }

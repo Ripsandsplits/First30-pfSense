@@ -138,7 +138,7 @@ function rollback_management($transaction) {
                 config_del_path('system/webgui/noantilockout');
             }
         }
-        if (write_config('pf-start management rollback') === false) {
+        if (in_array(write_config('pf-start management rollback'), [false, -1], true)) {
             fail('Could not save the management rollback.');
         }
     }
@@ -277,7 +277,7 @@ function confirm_management($options) {
     $transaction['phase'] = 'committing';
     save_json(pending_path(), $transaction);
     overlay_management_rules($transaction, true);
-    if (write_config('pf-start confirmed management allowlist') === false) {
+    if (in_array(write_config('pf-start confirmed management allowlist'), [false, -1], true)) {
         fail('Saving the confirmed rules failed; the watchdog will attempt rollback.');
     }
     // Runtime rules are already tested. Saving them avoids a second filter reload.

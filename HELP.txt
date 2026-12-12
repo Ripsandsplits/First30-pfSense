@@ -1,4 +1,4 @@
-First30 pfSense Toolkit 0.5.0
+First30 pfSense Toolkit 0.6.0
 
 Run from console menu option 8, in the extracted kit directory.
 Read README.md before the first use on a practice VM.
@@ -8,6 +8,13 @@ Read README.md before the first use on a practice VM.
   sh pf-start.sh audit
   sh pf-start.sh backup --apply
   sh pf-start.sh rotate [--user NAME ...] [--defaults-only] [--apply]
+  sh pf-start.sh users
+  sh pf-start.sh users-disable --user NAME [--user NAME ...] [--console-ready --apply]
+  sh pf-start.sh users-enable --user NAME [--user NAME ...] [--apply]
+  sh pf-start.sh keys [--user NAME]
+  sh pf-start.sh keys-disable --key KEY_ID [--key KEY_ID ...] [--console-ready --apply]
+  sh pf-start.sh keys-enable --key KEY_ID [--key KEY_ID ...] [--apply]
+  sh pf-start.sh access-menu --kind users|keys
   sh pf-start.sh sessions
   sh pf-start.sh sessions-kill --tty pts/2 [--apply]
   sh pf-start.sh sessions-kill --others [--apply]
@@ -28,6 +35,16 @@ Read README.md before the first use on a practice VM.
 No arguments in a terminal: interactive menu. Otherwise the default is audit.
 Select 11 in the menu to browse saved logs/reports; q leaves the log viewer.
 Select 14 to enter, replace, or clear the provided default password.
+Select 15 for users or 16 for SSH keys. Choose disable/re-enable, then enter row
+numbers separated by spaces or commas. Blank/0 cancels; nothing is preselected.
+The exact selection is previewed and saved-config changes invalidate the list.
+Disabling requires recovery-console access. UID-0, built-in, detected operator
+and OS-only accounts are protected from automated disabling. Key changes use
+User Manager entries; disabled keys retain tagged comments for re-enabling.
+Full key IDs are available in the keys command; the menu uses row numbers.
+Duplicate active copies of a key are reported. Existing sessions remain active.
+Access commands accept --expect-config HASH to bind apply to a preview's
+config_sha256. HA/remote authentication and runtime/config mismatches refuse.
 Entry is hidden and lasts only for the current menu session. It augments
 the built-in pfsense, username, and empty-password checks in audit/rotation.
 Use logs --list to list file keys without opening the interactive browser.

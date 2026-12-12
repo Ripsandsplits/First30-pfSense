@@ -255,6 +255,8 @@ menu_main() {
  12) Help and command reference
  13) Reboot
  14) Set or clear provided default password
+ 15) Select local users to disable or re-enable
+ 16) Select SSH keys to disable or re-enable
   0) Exit
 MENU
         menu_read 'Select: ' || { menu_clear_default; return 0; }
@@ -273,6 +275,8 @@ MENU
             12) menu_run help || : ;;
             13) menu_reboot ;;
             14) menu_defaults ;;
+            15) menu_run access-menu --kind users || : ;;
+            16) menu_run access-menu --kind keys || : ;;
             0) menu_clear_default; return 0 ;;
             *) printf 'Choose a number from the list.\n' ;;
         esac

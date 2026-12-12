@@ -14,6 +14,7 @@ require_once(__DIR__ . '/diagnostics.php');
 require_once(__DIR__ . '/logs.php');
 require_once(__DIR__ . '/sessions.php');
 require_once(__DIR__ . '/management.php');
+require_once(__DIR__ . '/access.php');
 
 function refresh_config() {
     global $config;
@@ -380,6 +381,11 @@ function main($arguments) {
     $definitions = [
         'audit' => [], 'backup' => ['--apply' => false],
         'rotate' => ['--apply' => false, '--user' => true, '--defaults-only' => false],
+        'users' => [], 'keys' => ['--user' => true],
+        'users-disable' => ['--apply' => false, '--console-ready' => false, '--user' => true, '--expect-config' => true],
+        'users-enable' => ['--apply' => false, '--user' => true, '--expect-config' => true],
+        'keys-disable' => ['--apply' => false, '--console-ready' => false, '--key' => true, '--expect-config' => true],
+        'keys-enable' => ['--apply' => false, '--key' => true, '--expect-config' => true],
         'sessions' => [],
         'sessions-kill' => ['--apply' => false, '--tty' => true, '--others' => false],
         'gui-revoke' => ['--apply' => false, '--session' => true, '--all' => false],
@@ -423,6 +429,12 @@ function main($arguments) {
             }
             break;
         case 'rotate': rotate_accounts($options); break;
+        case 'users': output_json(access_users_inventory()); break;
+        case 'keys': output_json(ssh_keys_inventory($options['--user'] ?? [])); break;
+        case 'users-disable': access_change('users', true, $options); break;
+        case 'users-enable': access_change('users', false, $options); break;
+        case 'keys-disable': access_change('keys', true, $options); break;
+        case 'keys-enable': access_change('keys', false, $options); break;
         case 'sessions':
             output_json(terminal_snapshot());
             try { output_json(['gui_session_files' => array_values(gui_sessions(gui_session_directory()))]); }
@@ -501,7 +513,15 @@ try {
     } finally {
         native_diagnostics_end();
     }
-    $status = main(array_slice($argv, 1));
+    if (($argv[1] ?? '') === 'access-menu') {
+        // Selection and confirmation are read-only; only locked child commands
+        // can apply changes or recover an expired management trial.
+        require_once(__DIR__ . '/access-menu.php');
+        access_menu(array_slice($argv, 2));
+        $status = 0;
+    } else {
+        $status = main(array_slice($argv, 1));
+    }
     report_native_warnings();
     exit($status);
 } catch (Throwable $error) {
