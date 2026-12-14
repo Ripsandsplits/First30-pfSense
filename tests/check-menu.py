@@ -115,6 +115,8 @@ sys.exit(7 if args and args[0]==os.environ.get('PF_TEST_FAIL') else 0)
     check(not actual and "Choose a number" in output, "invalid selection does not run a command")
     actual, output = drive("")
     check(not actual, "EOF exits without a busy loop")
+    actual, output = drive("17\n\n0\n")
+    check(actual == [["recovery", "--apply"]] and "17) Encrypt" in output, "recovery opens the interactive selector")
     for number, kind in [(15, 'users'), (16, 'keys')]:
         actual, output = drive(f"{number}\n\n0\n")
         check(actual == [['access-menu', '--kind', kind]], 'numbered access selector route: ' + kind)
@@ -140,6 +142,7 @@ sys.exit(7 if args and args[0]==os.environ.get('PF_TEST_FAIL') else 0)
         launcher = launcher.replace(native, str(root / fixture))
     (root / "pf-start.sh").write_text(launcher)
     for args, expected, locked in [([], [], True), (["audit"], ["audit"], True), (["logs", "--list"], ["logs", "--list"], False),
+                                    (["recovery", "--apply"], ["recovery", "--apply"], False),
                                     (["access-menu", "--kind", "users"], ["access-menu", "--kind", "users"], False)]:
         trace.unlink(missing_ok=True)
         locks.unlink(missing_ok=True)
@@ -179,9 +182,13 @@ sys.exit(7 if args and args[0]==os.environ.get('PF_TEST_FAIL') else 0)
             if done:
                 finished = True
                 break
-        if not finished:
+        # A PTY may report EOF/EIO just before its child becomes waitable.
+        # Keep the original deadline and still require the exact exit status.
+        while not finished and time.monotonic() < deadline:
             done, status = os.waitpid(pid, os.WNOHANG)
             finished = bool(done)
+            if not finished:
+                time.sleep(0.01)
         check(finished and os.waitstatus_to_exitcode(status) == 0 and calls() == [["audit"]],
               "no arguments in a real terminal open the menu and return after an operation")
     finally:

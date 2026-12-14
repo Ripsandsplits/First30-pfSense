@@ -59,3 +59,7 @@ readable saved reports, and exact raw-file access without changing the files.
 
 Validate native service status, PHP-FPM storage, interactive credential prompts,
 filter rules, and application availability on a practice VM with console access.
+
+## Backup recovery
+
+`node check-recovery.mjs` exercises real OpenSSL encryption, independent Node decryption, malformed input, safety copies and the PHP selector. The workstation replaces the terminal reader and native pfSense APIs. Use `PHP_TEST_VERSION=8.3` or `8.4` before the command for additional PHP builds. The simulated API checks cannot establish the behavior of a running firewall. Follow the [menu 17 VM test](../RECOVERY.md#practice-on-a-disposable-clone) for terminal echo, native XML installation, reboot and login checks.

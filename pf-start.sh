@@ -1,5 +1,5 @@
 #!/bin/sh
-# First30 pfSense Toolkit 0.6.0. Use console menu option 8.
+# First30 pfSense Toolkit 0.7.0. Use console menu option 8.
 # Each mutating operation requires --apply. An interactive shell opens the menu.
 set -eu
 set +x
@@ -45,9 +45,9 @@ case "${1-}" in
         menu_main
         exit 0
         ;;
-    logs|access-menu)
+    logs|access-menu|recovery)
         # Viewers/selectors never hold the operation lock while waiting for input.
-        # Access selectors apply only through separately locked child commands.
+        # Access changes use locked children. Recovery locks only during installation.
         /usr/local/bin/php -c /usr/local/etc/php.ini -f "$kit_dir/lib/pf-start.php" -- "$@"
         exit "$?"
         ;;

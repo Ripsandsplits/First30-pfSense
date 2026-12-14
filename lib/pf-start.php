@@ -491,6 +491,14 @@ try {
         // Viewing evidence never loads native libraries or triggers trial rollback.
         exit(logs_main(array_slice($argv, 2)));
     }
+    if (($argv[1] ?? '') === 'recovery') {
+        if (array_slice($argv,2) !== ['--apply'] || !stream_isatty(STDIN) || !stream_isatty(STDOUT))
+            fail('Select recovery from the interactive menu.');
+        require_once(__DIR__ . '/recovery.php');
+        secure_directory(PF_START_STATE);
+        $first30Recovery = f30r_menu(f30r_dir(PF_START_STATE));
+        if (!$first30Recovery) exit(0);
+    }
     // Initialize native CLI globals before any include can transitively load auth.
     // auth.inc otherwise pulls in GUI-specific code and warns about this flag.
     $do_not_include_config_gui_inc = true;
@@ -513,7 +521,10 @@ try {
     } finally {
         native_diagnostics_end();
     }
-    if (($argv[1] ?? '') === 'access-menu') {
+    if (($argv[1] ?? '') === 'recovery') {
+        f30r_apply(...$first30Recovery);
+        $status = 0;
+    } elseif (($argv[1] ?? '') === 'access-menu') {
         // Selection and confirmation are read-only; only locked child commands
         // can apply changes or recover an expired management trial.
         require_once(__DIR__ . '/access-menu.php');

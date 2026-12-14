@@ -1,4 +1,4 @@
-First30 pfSense Toolkit 0.6.0
+First30 pfSense Toolkit 0.7.0
 
 Run from console menu option 8, in the extracted kit directory.
 Read README.md before the first use on a practice VM.
@@ -58,3 +58,10 @@ from the required client network as well.
 Console data uses readable tables. Add --json for the original JSON sections.
 Saved JSON reports keep their structure. Use logs --file LOG_KEY --raw for
 exact file contents. Native status messages remain plain text.
+
+Menu 17 opens encrypted backups and recovery. See RECOVERY.md.
+1 encrypt saved configuration, 2 encrypt a selected backup, 3 verify/preview,
+4 decrypt a private copy, 5 restore after typed confirmation, 0 back.
+Private directory is /conf/pf-start/recovery/
+Existing backups and the pre-restore safety copy stay in plaintext.
+Full restore replaces saved XML. Reboot separately from the console.

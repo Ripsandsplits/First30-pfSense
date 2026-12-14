@@ -1,4 +1,6 @@
-**First30 pfSense Toolkit 0.6.0**
+**First30 pfSense Toolkit 0.7.0**
+
+Open **menu 17** for [encrypted backups and configuration recovery](RECOVERY.md). Use **1** in that submenu to create an encrypted copy, then **3** to verify it. Existing plaintext backups remain in place.
 
 This kit provides separate commands for an opening audit, local password rotation,
 session removal, staged management restrictions, and individual service restarts.
@@ -15,7 +17,7 @@ prompt before applying it. Reboot requires typing `REBOOT`. Existing command-lin
 options still work. With redirected input/output, no arguments retain the audit
 default; use an explicit command such as `audit` in scripts or pipelines.
 
-Version 0.6.0 adds **15: local user access** and **16: SSH key access**. Both
+Version 0.6.0 introduced **15: local user access** and **16: SSH key access**. Both
 offer numbered multi-selection, previews, disable/re-enable actions and a
 configuration fingerprint to reject a selection if the saved configuration
 changes while you review it. No entries are selected by default.
@@ -431,6 +433,10 @@ sh pf-start.sh reboot --console-ready --apply
 This saves a backup, logs the request, and reboots. It interrupts traffic, VPNs,
 and your shell session. Password rotation and session revocation do not invoke it.
 
+**8. Encrypt or restore a configuration**
+
+[Menu 17](RECOVERY.md) also encrypts individual config.xml backups from previous runs. Verify the selection before restoring. A full restore changes the saved XML and can reverse changes to administrative credentials, SSH keys and firewall policy. Plan a separate console reboot after verification.
+
 **Validation and scope**
 
 Shell syntax and PHP parsing are checked. Automated regression checks run under
@@ -441,7 +447,7 @@ native-warning capture, session inspection without session creation, fail-safe
 handling of ambiguous session storage, privilege inheritance, account selection,
 credential verification, CIDR validation, operator-session protection, management previews,
 staging, enforcement, confirmation, rollback, concurrent saved-configuration edits,
-service targeting, and saved-session removal.
+service targeting, saved-session removal and encrypted configuration recovery.
 The access checks cover multi-selection, stale lists, protected accounts,
 duplicate key copies, quoted key options, reversible key entries, native disabled
 flag normalization, save failures and native account/key verification. Both access

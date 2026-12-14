@@ -1,27 +1,32 @@
-First30 pfSense Toolkit 0.6.0 validation
-Date: December 11, 2026 (America/Los_Angeles)
+First30 pfSense Toolkit 0.7.0 validation
+Date: December 13, 2026 (America/Los_Angeles)
 
-300 automated checks passed on Linux using PHP 8.5.12 in WebAssembly,
-Node.js 24.24.0, Python 3 and the actual POSIX shell menu/launcher:
+349 automated checks passed on Linux using PHP 8.5.12 in WebAssembly,
+Node.js 24.24.0, Python 3 and the POSIX shell menu and launcher.
 
   Presentation                          19
-  Shell menu/launcher                   64
+  Shell menu/launcher                   66
   Provided-default password handling    21
   Saved-log browser                     25
   Whole CLI                             46
   Existing behavior/native API fixtures 62
   User/key access                       63
-  Total                                300
+  Backup encryption and recovery        47
+  Total                                349
 
-The complete suite passed with 62 access checks; the final access-only run
-passed 63 after adding the active-key-count regression. The other component
-results above remain from the completed full-suite run.
+The recovery suite also passed on PHP 8.3 and 8.4. Reruns are excluded from
+the count. Node crypto independently decrypted a file produced by the PHP
+code with the production work factor. Negative fixtures use a reduced work
+factor for speed. Tests cover wrong credentials, altered tags, truncated or
+extended data, hidden-input routing, private copy recovery with invalid live
+XML, management trials, stale state, configuration safety copies, native
+validation rejection, cache invalidation and simulated write failure.
 
-All 12 PHP files parsed with TOKEN_PARSE under PHP 8.5.12. The three shell
+All 13 PHP files parsed with TOKEN_PARSE under PHP 8.5.12. The three shell
 files (launcher, menu and rollback watchdog) passed individual sh -n checks.
 git diff --check passed.
 
-New access coverage includes protected UID-0 and OS-only accounts, detected
+Access coverage includes protected UID-0 and OS-only accounts, detected
 operator/sudo ancestry, multi-user previews and apply, no implicit selection,
 console readiness, last-administrator protection, HA/remote-auth refusal,
 stale configuration fingerprints, XML disabled-flag normalization, actual
